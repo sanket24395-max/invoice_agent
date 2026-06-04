@@ -1,0 +1,39 @@
+import pandas as pd
+
+def compare_pipelines(pipelineA_csv, pipelineB_csv, report_csv="comparison_report.csv"):
+    # Load both pipeline outputs
+    dfA = pd.read_csv(pipelineA_csv)
+    dfB = pd.read_csv(pipelineB_csv)
+
+    # Ensure both have the same files and fields
+    common_files = set(dfA["File"]).intersection(set(dfB["File"]))
+    dfA = dfA[dfA["File"].isin(common_files)].set_index("File")
+    dfB = dfB[dfB["File"].isin(common_files)].set_index("File")
+
+    # Prepare comparison report
+    comparison_rows = []
+    for file in common_files:
+        rowA = dfA.loc[file]
+        rowB = dfB.loc[file]
+        for field in rowA.index:
+            if field == "File":
+                continue
+            valueA = rowA[field]
+            valueB = rowB[field]
+            match = (str(valueA).strip() == str(valueB).strip())
+            comparison_rows.append({
+                "File": file,
+                "Field": field,
+                "PipelineA": valueA,
+                "PipelineB": valueB,
+                "Match": match
+            })
+
+    # Save comparison report
+    report_df = pd.DataFrame(comparison_rows)
+    report_df.to_csv(report_csv, index=False)
+    print(f"Comparison report saved to {report_csv}")
+
+# Example usage
+if __name__ == "__main__":
+    compare_pipelines("pipelineA_output.csv", "pipelineB_output.csv", report_csv="comparison_report.csv")

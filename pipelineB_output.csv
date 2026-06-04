@@ -1,0 +1,10 @@
+File,Seller Name,Seller Tax ID,Client Name,Client Tax ID,Invoice Number,Invoice Date,Net Worth,VAT,Gross Worth
+batch1-0331.jpg,,12-3456789,John Smith Company,,INV-2024-001,"01/15/2024
+    
+    Bill To",,,
+batch1-0332.jpg,,45-6789012,ABC Manufacturing Ltd,ID,NO,"01/16/2024
+    
+    TO","3,500.00",,"3,500.00"
+batch1-0333.jpg,,55-6667778,XYZ Retailers,,INV2024003,"January 17, 2024
+    
+    Customer","2,750.00",412.50,"3,162.50"
