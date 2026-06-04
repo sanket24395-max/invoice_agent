@@ -1,0 +1,34 @@
+File,Field,PipelineA,PipelineB,Match
+batch1-0331.jpg,Seller Name,,,YES
+batch1-0331.jpg,Seller Tax ID,,12-3456789,NO
+batch1-0331.jpg,Client Name,,John Smith Company,NO
+batch1-0331.jpg,Client Tax ID,,,YES
+batch1-0331.jpg,Invoice Number,INV-2024-001,INV-2024-001,YES
+batch1-0331.jpg,Invoice Date,,"01/15/2024
+    
+    Bill To",NO
+batch1-0331.jpg,Net Worth,"5,000.00",,NO
+batch1-0331.jpg,VAT,"(20%): $1,000.00",,NO
+batch1-0331.jpg,Gross Worth,"$6,000.00",,NO
+batch1-0332.jpg,Seller Name,,,YES
+batch1-0332.jpg,Seller Tax ID,45-6789012,45-6789012,YES
+batch1-0332.jpg,Client Name,,ABC Manufacturing Ltd,NO
+batch1-0332.jpg,Client Tax ID,11-2233445,ID,NO
+batch1-0332.jpg,Invoice Number,NO,NO,YES
+batch1-0332.jpg,Invoice Date,01/16/2024,"01/16/2024
+    
+    TO",NO
+batch1-0332.jpg,Net Worth,"3,500.00","3,500.00",YES
+batch1-0332.jpg,VAT,,,YES
+batch1-0332.jpg,Gross Worth,,"3,500.00",NO
+batch1-0333.jpg,Seller Name,,,YES
+batch1-0333.jpg,Seller Tax ID,,55-6667778,NO
+batch1-0333.jpg,Client Name,,XYZ Retailers,NO
+batch1-0333.jpg,Client Tax ID,,,YES
+batch1-0333.jpg,Invoice Number,INV2024003,INV2024003,YES
+batch1-0333.jpg,Invoice Date,,"January 17, 2024
+    
+    Customer",NO
+batch1-0333.jpg,Net Worth,,"2,750.00",NO
+batch1-0333.jpg,VAT,412.50,412.50,YES
+batch1-0333.jpg,Gross Worth,,"3,162.50",NO

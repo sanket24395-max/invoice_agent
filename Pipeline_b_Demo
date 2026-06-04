@@ -1,0 +1,134 @@
+"""
+Demo version of Pipeline B (Regex-based) using real images from Kaggle dataset
+This version uses actual OCR on real invoices without heavy model downloads
+"""
+
+import os
+import re
+import pandas as pd
+from PIL import Image
+import pytesseract
+from pathlib import Path
+
+# Try to configure Tesseract if available
+try:
+    # Common Tesseract paths
+    possible_paths = [
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+    ]
+    for path in possible_paths:
+        if os.path.exists(path):
+            pytesseract.pytesseract.tesseract_cmd = path
+            break
+except:
+    pass
+
+# Define regex patterns for key fields
+PATTERNS = {
+    "Seller Name": r"(?:seller|vendor|from|company)[:\s]+([A-Za-z &\.\,]+?)(?:\n|$)",
+    "Seller Tax ID": r"(?:seller|vendor)\s*(?:tax|vat|id|gstin|reg)[:\s]+([\w\-\.]+)",
+    "Client Name": r"(?:client|buyer|bill\s*to|to)[:\s]+([A-Za-z &\.\,]+?)(?:\n|$)",
+    "Client Tax ID": r"(?:client|buyer)\s*(?:tax|vat|id|gstin|reg)[:\s]+([\w\-\.]+)",
+    "Invoice Number": r"(?:invoice|bill)\s*(?:no|number|id|#)[:\s]+([\w\-]+)",
+    "Invoice Date": r"(?:date|invoice\s*date)[:\s]+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+    "Net Worth": r"(?:net|subtotal|amount)[:\s]*([\d,\.]+)(?:\s*(?:€|\$|₹|USD|INR|Rs)?)?",
+    "VAT": r"(?:vat|tax|gst)[:\s]*([\d,\.]+)(?:\s*(?:€|\$|₹|USD|INR|Rs)?)?",
+    "Gross Worth": r"(?:gross|total|amount\s*due|total\s*amount)[:\s]*([\d,\.]+)(?:\s*(?:€|\$|₹|USD|INR|Rs)?)?"
+}
+
+def ocr_extract_text(image_path):
+    """Extract text from image using pytesseract."""
+    try:
+        img = Image.open(image_path)
+        text = pytesseract.image_to_string(img)
+        return text
+    except Exception as e:
+        print(f"  ERROR: Could not extract text - {e}")
+        return ""
+
+def regex_parse_invoice(text):
+    """Apply regex rules to extract fields from invoice text."""
+    fields = {}
+    for key, pattern in PATTERNS.items():
+        try:
+            match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
+            if match:
+                value = match.group(1).strip()
+                value = re.sub(r'\s+', ' ', value)
+                fields[key] = value
+            else:
+                fields[key] = None
+        except:
+            fields[key] = None
+    return fields
+
+def process_invoices(folder_path, output_csv="pipelineB_output.csv", start_num=331, end_num=381):
+    """Process invoice images in folder and save results to CSV."""
+    results = []
+    processed = 0
+    failed = 0
+    
+    # Get all image files in range
+    image_files = []
+    for file in sorted(os.listdir(folder_path)):
+        if file.lower().endswith((".png", ".jpg", ".jpeg")):
+            try:
+                num = int(''.join(filter(str.isdigit, file.split('-')[-1].split('.')[0])))
+                if start_num <= num <= end_num:
+                    image_files.append((num, file))
+            except:
+                pass
+    
+    image_files.sort()
+    total = len(image_files)
+    
+    print(f"Found {total} images to process (batch1-{start_num:04d} to batch1-{end_num:04d})")
+    
+    for idx, (num, file) in enumerate(image_files, 1):
+        try:
+            image_path = os.path.join(folder_path, file)
+            print(f"[{idx}/{total}] Processing {file}...")
+            text = ocr_extract_text(image_path)
+            
+            if text.strip():
+                fields = regex_parse_invoice(text)
+                fields["File"] = file
+                fields["OCR_Text_Length"] = len(text)
+                results.append(fields)
+                processed += 1
+            else:
+                print(f"  WARNING: No text extracted from {file}")
+                failed += 1
+        except Exception as e:
+            print(f"  ERROR processing {file}: {e}")
+            failed += 1
+    
+    if results:
+        df = pd.DataFrame(results)
+        df.to_csv(output_csv, index=False)
+        print(f"\n✓ Results saved to {output_csv}")
+        print(f"✓ Successfully processed: {processed}")
+        print(f"✗ Failed: {failed}")
+        print(f"✓ Total fields extracted: {len(df.columns) - 2}")  # -2 for File and OCR_Text_Length
+        return df
+    else:
+        print("✗ No results to save!")
+        return None
+
+if __name__ == "__main__":
+    dataset_path = "./kaggle_data/batch_1/batch_1/batch1_1"
+    
+    if os.path.exists(dataset_path):
+        print("=" * 60)
+        print("PIPELINE B: OCR + REGEX-BASED INVOICE EXTRACTION")
+        print("=" * 60)
+        df = process_invoices(dataset_path, output_csv="pipelineB_output.csv", start_num=331, end_num=381)
+        
+        if df is not None:
+            print("\n" + "=" * 60)
+            print("SAMPLE RESULTS (first 3 rows):")
+            print("=" * 60)
+            print(df.head(3).to_string())
+    else:
+        print(f"ERROR: Dataset path not found: {dataset_path}")

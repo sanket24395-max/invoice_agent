@@ -1,0 +1,112 @@
+import os
+import re
+import easyocr
+import pandas as pd
+
+# Initialize EasyOCR reader
+print("Initializing EasyOCR reader...")
+reader = easyocr.Reader(['en'], gpu=False)
+
+# Define regex patterns for key fields
+PATTERNS = {
+    "Seller Name": r"(?:seller|vendor|from)[:\s]+([A-Za-z &\.\,]+?)(?:\n|$)",
+    "Seller Tax ID": r"(?:seller|vendor)\s*(?:tax|vat|id|gstin)[:\s]+([\w\-\.]+)",
+    "Client Name": r"(?:client|buyer|bill\s*to)[:\s]+([A-Za-z &\.\,]+?)(?:\n|$)",
+    "Client Tax ID": r"(?:client|buyer)\s*(?:tax|vat|id|gstin)[:\s]+([\w\-\.]+)",
+    "Invoice Number": r"(?:invoice|bill)\s*(?:no|number|id)[:\s]+([\w\-]+)",
+    "Invoice Date": r"(?:date|invoice\s*date)[:\s]+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+    "Net Worth": r"(?:net|subtotal|amount)[:\s]*([\d,\.]+)(?:\s*(?:€|\$|₹|USD|INR))?",
+    "VAT": r"(?:vat|tax|gst)[:\s]*([\d,\.]+)(?:\s*(?:€|\$|₹|USD|INR))?",
+    "Gross Worth": r"(?:gross|total|amount\s*due)[:\s]*([\d,\.]+)(?:\s*(?:€|\$|₹|USD|INR))?"
+}
+
+def ocr_extract_text(image_path):
+    """Run OCR on invoice image and return raw text."""
+    try:
+        result = reader.readtext(image_path)
+        text = "\n".join([detection[1] for detection in result])
+        return text
+    except Exception as e:
+        print(f"Error extracting text from {image_path}: {e}")
+        return ""
+
+def regex_parse_invoice(text):
+    """Apply regex rules to extract fields from invoice text."""
+    fields = {}
+    for key, pattern in PATTERNS.items():
+        try:
+            match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
+            if match:
+                value = match.group(1).strip()
+                # Clean up the value
+                value = re.sub(r'\s+', ' ', value)  # Remove extra whitespace
+                fields[key] = value
+            else:
+                fields[key] = None
+        except Exception as e:
+            print(f"Error matching pattern for {key}: {e}")
+            fields[key] = None
+    return fields
+
+def process_invoices(folder_path, output_csv="pipelineB_output.csv", start_num=331, end_num=381):
+    """Process invoice images in folder and save results to CSV."""
+    results = []
+    processed = 0
+    failed = 0
+    
+    # Get all image files in range
+    image_files = []
+    for file in sorted(os.listdir(folder_path)):
+        if file.lower().endswith((".png", ".jpg", ".jpeg")):
+            # Extract number from filename (e.g., batch1-0331.jpg)
+            try:
+                num = int(''.join(filter(str.isdigit, file.split('-')[-1].split('.')[0])))
+                if start_num <= num <= end_num:
+                    image_files.append((num, file))
+            except:
+                pass
+    
+    image_files.sort()
+    total = len(image_files)
+    
+    print(f"Found {total} images to process (batch1-{start_num:04d} to batch1-{end_num:04d})")
+    
+    for idx, (num, file) in enumerate(image_files, 1):
+        try:
+            image_path = os.path.join(folder_path, file)
+            print(f"[{idx}/{total}] Processing {file}...")
+            text = ocr_extract_text(image_path)
+            
+            if text.strip():
+                fields = regex_parse_invoice(text)
+                fields["File"] = file
+                fields["OCR_Text_Length"] = len(text)
+                results.append(fields)
+                processed += 1
+            else:
+                print(f"  WARNING: No text extracted from {file}")
+                failed += 1
+        except Exception as e:
+            print(f"  ERROR processing {file}: {e}")
+            failed += 1
+    
+    if results:
+        df = pd.DataFrame(results)
+        df.to_csv(output_csv, index=False)
+        print(f"\nResults saved to {output_csv}")
+        print(f"Successfully processed: {processed}")
+        print(f"Failed: {failed}")
+    else:
+        print("No results to save!")
+
+# Example usage
+if __name__ == "__main__":
+    dataset_path = "./kaggle_data/batch_1/batch_1/batch1_1"
+    
+    if os.path.exists(dataset_path):
+        process_invoices(dataset_path, output_csv="pipelineB_output.csv", start_num=331, end_num=381)
+    else:
+        print(f"Dataset path not found: {dataset_path}")
+        print("Available paths:")
+        for root, dirs, files in os.walk("./kaggle_data"):
+            print(f"  {root}")

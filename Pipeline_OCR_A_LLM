@@ -1,0 +1,76 @@
+import os
+import pytesseract
+from PIL import Image
+import openai
+import pandas as pd
+
+# Configure Tesseract path if needed (Windows example)
+# pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
+# Configure OpenAI API key (replace with your key or Azure endpoint)
+openai.api_key = "YOUR_OPENAI_API_KEY"
+
+# Define required fields
+FIELDS = [
+    "Seller Name",
+    "Seller Tax ID",
+    "Client Name",
+    "Client Tax ID",
+    "Invoice Number",
+    "Invoice Date",
+    "Net Worth",
+    "VAT",pipelineA_out
+    "Gross Worth"
+]
+
+def ocr_extract_text(image_path):
+    """Run OCR on invoice image and return raw text."""
+    img = Image.open(image_path)
+    text = pytesseract.image_to_string(img)
+    return text
+
+def llm_parse_invoice(text):
+    """Use LLM to parse invoice text into structured fields."""
+    prompt = f"""
+    Extract the following fields from the invoice text below:
+    {", ".join(FIELDS)}
+
+    Invoice Text:
+    {text}
+
+    Return the result as a JSON object with keys exactly as listed above.
+    """
+
+    response = openai.ChatCompletion.create(
+        model="gpt-4",  # or "gpt-35-turbo" if using Azure OpenAI
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0
+    )
+
+    # Parse JSON from LLM output
+    try:
+        parsed = eval(response['choices'][0]['message']['content'])
+    except Exception as e:
+        print("Error parsing LLM output:", e)
+        parsed = {field: None for field in FIELDS}
+    return parsed
+
+def process_invoices(folder_path, output_csv="put.csv"):
+    """Process all invoice images in folder and save results to CSV."""
+    results = []
+    for file in os.listdir(folder_path):
+        if file.lower().endswith((".png", ".jpg", ".jpeg")):
+            image_path = os.path.join(folder_path, file)
+            print(f"Processing {file}...")
+            text = ocr_extract_text(image_path)
+            fields = llm_parse_invoice(text)
+            fields["File"] = file
+            results.append(fields)
+
+    df = pd.DataFrame(results)
+    df.to_csv(output_csv, index=False)
+    print(f"Results saved to {output_csv}")
+
+# Example usage
+if __name__ == "__main__":
+    process_invoices("path/to/batch1_1/batch1", output_csv="pipelineA_output.csv")
